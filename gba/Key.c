@@ -157,39 +157,38 @@ STEP PackPalette(void) {
   speed = gWork.parameters.paletteSpeed[1];
   DspArithmeticShiftRight16(DSP_ACC1);
   DspCompare();
-  if (DspIsZero()) {
-    goto still;
-  }
-  if (DspIsLess()) {
-    goto forward;
-  }
+  /* The program has the three cases in this order. */
+  do {
+    if (!DspIsZero()) {
+      if (DspIsLess()) {
+        break;
+      }
 
-  /* Speed below 0: palette << 4 | (2 - speed) << 1 */
-  to = ADDRESS_OF(beforeInfo);
-  step = 1;
-  offset = gCoefficientRom[kBackwardOffset];
-  DspArithmeticShiftRight16(DSP_ACC0);
-  DspNegate(DSP_ACC1);
-  DspAddOther(DSP_ACC1);
-  DspShiftLeft(DSP_ACC1, 1);
-  bits = value;
-  value = gWork.parameters.palette[1];
-  DspShiftLeft(DSP_ACC1, 4);
-  RomOrAndStore();
-  goto done;
+      /* Speed below 0: palette << 4 | (2 - speed) << 1 */
+      to = ADDRESS_OF(beforeInfo);
+      step = 1;
+      offset = gCoefficientRom[kBackwardOffset];
+      DspArithmeticShiftRight16(DSP_ACC0);
+      DspNegate(DSP_ACC1);
+      DspAddOther(DSP_ACC1);
+      DspShiftLeft(DSP_ACC1, 1);
+      bits = value;
+      value = gWork.parameters.palette[1];
+      DspShiftLeft(DSP_ACC1, 4);
+      RomOrAndStore();
+    } else {
+      /* Speed 0: 0x70 | palette << 1 */
+      to = ADDRESS_OF(info);
+      value = gWork.parameters.palette[1];
+      DspShiftLeft(DSP_ACC1, 1);
+      bits = value;
+      other = gCoefficientRom[kStillBits];
+      other = other & kWithoutLowDigit;
+      RomAddAndStore();
+    }
+    return;
+  } while (false);
 
-still:
-  /* Speed 0: 0x70 | palette << 1 */
-  to = ADDRESS_OF(info);
-  value = gWork.parameters.palette[1];
-  DspShiftLeft(DSP_ACC1, 1);
-  bits = value;
-  other = gCoefficientRom[kStillBits];
-  other = other & kWithoutLowDigit;
-  RomAddAndStore();
-  goto done;
-
-forward:
   /* Speed above 0: palette << 4 | (speed - 1) << 1 */
   to = ADDRESS_OF(beforeInfo);
   step = 1;
@@ -201,8 +200,6 @@ forward:
   DspShiftLeft(DSP_ACC0, 4);
   bits = other;
   RomOrAndStore();
-
-done:;
 }
 
 /* ACC0 = the number of packets of 8 bytes after the header of 0x200 bytes, or 0. */
